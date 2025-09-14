@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Language Chatbot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="AI.py">
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; }
+        .chat-container { max-width: 500px; margin: 40px auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #ccc; padding: 20px; }
+        .chat-box { height: 350px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 10px; background: #fafafa; margin-bottom: 15px; }
+        .msg { margin: 8px 0; }
+        .msg.user { text-align: right; }
+        .msg.bot { text-align: left; color: #333; }
+        .msg .bubble { display: inline-block; padding: 8px 14px; border-radius: 16px; }
+        .msg.user .bubble { background: #007bff; color: #fff; }
+        .msg.bot .bubble { background: #e9ecef; }
+        .input-row { display: flex; }
+        .input-row input { flex: 1; padding: 10px; border-radius: 16px; border: 1px solid #ccc; }
+        .input-row button { margin-left: 8px; padding: 10px 18px; border-radius: 16px; border: none; background: #007bff; color: #fff; cursor: pointer; }
+        .input-row button:active { background: #0056b3; }
+        .live-response { margin-top: 10px; font-size: 1.1em; min-height: 32px; }
+        .flag { font-size: 1.5em; vertical-align: middle; margin-right: 6px; }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <h2>Language Chatbot</h2>
+        <div class="chat-box" id="chat-box"></div>
+        <form id="chat-form" class="input-row" autocomplete="off">
+            <input type="text" id="user-input" placeholder="Type a sentence..." required autofocus>
+            <button type="submit">Send</button>
+        </form>
+        <div class="live-response" id="live-response"></div>
+    </div>
+    <script>
+        const chatBox = document.getElementById('chat-box');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const liveResponse = document.getElementById('live-response');
+
+        // Language code to flag emoji
+        const flags = {
+            en: "🇬🇧",
+            fr: "🇫🇷",
+            it: "🇮🇹",
+            es: "🇪🇸",
+            de: "🇩🇪",
+            ru: "🇷🇺",
+            ja: "🇯🇵",
+            ko: "🇰🇷",
+            zh: "🇨🇳",
+            tr: "🇹🇷",
+            he: "🇮🇱"
+        };
+
+        function appendMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg ' + sender;
+            const bubble = document.createElement('span');
+            bubble.className = 'bubble';
+            bubble.innerHTML = text;
+            msgDiv.appendChild(bubble);
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        chatForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+            appendMessage(message, 'user');
+            userInput.value = '';
+            liveResponse.innerHTML = '';
+            fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            })
+            .then(res => res.json())
+            .then(data => {
+                appendMessage(
+                    `<span class="flag">${flags[data.logistic] || ''}</span>Logistic: ${data.logistic} &nbsp; | &nbsp; <span class="flag">${flags[data.knn] || ''}</span>KNN: ${data.knn}`,
+                    'bot'
+                );
+            })
+            .catch(() => {
+                appendMessage('Error: Could not get response.', 'bot');
+            });
+        });
+
+        // Debounce function
+        function debounce(func, wait) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), wait);
+            };
+        }
+
+        // Live prediction while typing
+        userInput.addEventListener('input', debounce(function() {
+            const message = userInput.value.trim();
+            if (!message) {
+                liveResponse.innerHTML = '';
+                return;
+            }
+            fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            })
+            .then(res => res.json())
+            .then(data => {
+                liveResponse.innerHTML =
+                    `<span class="flag">${flags[data.logistic] || ''}</span>Logistic: ${data.logistic} &nbsp; | &nbsp; <span class="flag">${flags[data.knn] || ''}</span>KNN: ${data.knn}`;
+            })
+            .catch(() => {
+                liveResponse.innerHTML = 'Error: Could not get response.';
+            });
+        }, 350));
+    </script>
+</body>
+</html>
